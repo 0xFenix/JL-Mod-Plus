@@ -760,7 +760,7 @@ public class MicroActivity extends AppCompatActivity {
 
 					@Override
 					public void onPickSuite(MidletTabSuite suite) {
-						addTabAndLaunch(suite.getTitle(), suite.getAppPath(), suite.getExpectedAppId());
+						addTabAndLaunch(suite.getTitle(), suite.getAppPath(), suite.getExpectedAppId(), null);
 					}
 
 					@Override
@@ -847,16 +847,17 @@ public class MicroActivity extends AppCompatActivity {
 		for (AmsRegistry.Tab current : amsRegistry.snapshot()) {
 			if (current.id == selected) {
 				addTabAndLaunch(current.title != null ? current.title : appName,
-						current.appPath, current.expectedAppId);
+						current.appPath, current.expectedAppId, current.mainClass);
 				return;
 			}
 		}
 	}
 
-	private void addTabAndLaunch(String title, String path, long expectedAppId) {
+	private void addTabAndLaunch(String title, String path, long expectedAppId,
+			@Nullable String mainClass) {
 		int previous = amsRegistry.selectedId();
 		AmsRegistry.Tab tab = amsRegistry.addTab(
-				String.valueOf(amsRegistry.size() + 1), path, expectedAppId, null, title);
+				String.valueOf(amsRegistry.size() + 1), path, expectedAppId, mainClass, title);
 		amsRegistry.selectTab(previous);
 		tabBarController.refresh();
 		publishRuntimeSession();
@@ -948,6 +949,20 @@ public class MicroActivity extends AppCompatActivity {
 		RuntimeSessionMarker.write(this, amsRegistry.size(), lastAppPath, lastAppName);
 	}
 
+	@Nullable
+	private String selectedTabTitle() {
+		if (amsRegistry == null) {
+			return null;
+		}
+		int selectedId = amsRegistry.selectedId();
+		for (AmsRegistry.Tab tab : amsRegistry.snapshot()) {
+			if (tab.id == selectedId && tab.title != null && !tab.title.isEmpty()) {
+				return tab.title;
+			}
+		}
+		return null;
+	}
+
 	/** Records the launched MIDlet on the selected tab for per-tab suite identity. */
 	private void noteLaunchedSuite(String mainClass) {
 		launchedMainClass = mainClass;
@@ -996,7 +1011,7 @@ public class MicroActivity extends AppCompatActivity {
 				? target.appPath : appPath;
 		long targetAppId = target != null && target.appPath != null ? target.expectedAppId
 				: microLoader != null ? microLoader.getExpectedAppId() : expectedAppId;
-		String targetMainClass = target != null && target.mainClass != null
+		String targetMainClass = target != null
 				? target.mainClass : launchedMainClass;
 		String targetTitle = target != null && target.title != null
 				? target.title : appName;
@@ -1119,9 +1134,10 @@ public class MicroActivity extends AppCompatActivity {
 		if (display != null) {
 			display.refreshHostPresentation();
 		}
+		Displayable incoming = display != null ? display.getCurrent() : null;
 		tabBarController.refresh();
 		publishRuntimeSession();
-		updateRuntimeMenuState(current);
+		updateRuntimeMenuState(incoming != null ? incoming : current);
 	}
 
 	/** Terminates one tab; the last tab keeps the legacy single-runtime departure. */
@@ -1178,10 +1194,16 @@ public class MicroActivity extends AppCompatActivity {
 				? timingSession.speedPercentOr(EmulationSpeed.NORMAL_PERCENT)
 				: EmulationSpeed.NORMAL_PERCENT;
 		String title = displayable != null ? displayable.getTitle() : null;
+		if (title != null && title.isEmpty()) {
+			title = null;
+		}
 		// RuntimeMenuComposeController exposes a non-null Kotlin String. An incomplete internal
 		// launch intent may omit KEY_MIDLET_NAME, so keep that malformed-input path on a safe
 		// fallback instead of allowing a Java null to trip Kotlin's generated parameter check.
-		String fallbackTitle = appName == null ? getString(R.string.app_name) : appName;
+		String activeTabTitle = selectedTabTitle();
+		String fallbackTitle = activeTabTitle != null
+				? activeTabTitle
+				: (appName == null ? getString(R.string.app_name) : appName);
 		runtimeMenuController.update(
 				title == null ? fallbackTitle : title,
 				chrome.canvas,
