@@ -329,12 +329,17 @@ static const int rt_keypad_cols = 3;
     [self rebuild];
 }
 
-- (CGFloat)preferredHeight {
-    if (self.keyCodes.count == 0) {
-        return self.fullKeyboard ? 340 : 190;
++ (CGFloat)preferredHeightForFullKeyboard:(BOOL)fullKeyboard
+                                 keyCodes:(NSArray<NSNumber *> *)keyCodes {
+    if (keyCodes.count == 0) {
+        return fullKeyboard ? 340 : 190;
     }
-    int rows = (int) ((self.keyCodes.count + rt_keypad_cols - 1) / rt_keypad_cols);
+    int rows = (int) ((keyCodes.count + rt_keypad_cols - 1) / rt_keypad_cols);
     return 24 + rows * 44 + MAX(0, rows - 1) * 8;
+}
+
+- (CGFloat)preferredHeight {
+    return [RTKeypadView preferredHeightForFullKeyboard:self.fullKeyboard keyCodes:self.keyCodes];
 }
 
 - (void)dealloc {

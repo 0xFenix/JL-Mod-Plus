@@ -4,6 +4,7 @@
 // JVM.
 #import <UIKit/UIKit.h>
 
+#import "rt_game_store.h"
 #import "rt_jar_manifest.h"
 #import "rt_proxy_store.h"
 
@@ -11,17 +12,6 @@ static NSString *const RTConfigDefaultsKey = @"RTGameConfig";
 static NSString *const RTNamesDefaultsKey = @"RTGameNames";
 static NSString *const RTLastPlayedDefaultsKey = @"RTGameLastPlayed";
 NSString *const RTSortDefaultsKey = @"RTGameSortMode";
-
-typedef NS_ENUM(NSInteger, RTGameSortMode) {
-    RTGameSortByName = 0,
-    RTGameSortByLastPlayed = 1,
-    RTGameSortBySize = 2,
-};
-
-typedef struct {
-    int width;
-    int height;
-} RTResolution;
 
 const RTResolution RT_RESOLUTIONS[] = {
         {128, 160}, {176, 208}, {240, 320}, {320, 240}, {360, 640}, {480, 800},
@@ -170,16 +160,6 @@ UIImage *rt_game_icon(NSString *jarPath, const char *midlet) {
 
 #pragma mark - Model
 
-@interface RTGameEntry : NSObject
-@property(nonatomic, copy) NSString *path;
-@property(nonatomic, copy) NSString *file;
-@property(nonatomic, copy) NSString *title;
-@property(nonatomic, copy) NSString *detail;
-@property(nonatomic, strong) UIImage *icon;
-@property(nonatomic) NSTimeInterval lastPlayed;
-@property(nonatomic) unsigned long long size;
-@end
-
 @implementation RTGameEntry
 @end
 
@@ -227,8 +207,11 @@ NSArray<RTGameEntry *> *rt_load_games(RTGameSortMode mode) {
         NSString *fpsPart = [config[@"fps"] intValue] > 0
                 ? [NSString stringWithFormat:@", %@ fps", config[@"fps"]]
                 : @"";
-        entry.detail = [NSString stringWithFormat:@"%@×%@%@, %@",
-                                                  config[@"w"], config[@"h"],
+        NSString *sizePart = [config[@"h"] intValue] == RT_RESOLUTION_FIT_HEIGHT
+                ? @"Khớp màn hình"
+                : [NSString stringWithFormat:@"%@×%@", config[@"w"], config[@"h"]];
+        entry.detail = [NSString stringWithFormat:@"%@%@, %@",
+                                                  sizePart,
                                                   fpsPart,
                                                   rt_last_played_phrase(entry.lastPlayed)];
         [entries addObject:entry];

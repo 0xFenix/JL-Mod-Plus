@@ -6,6 +6,7 @@
 #import <CoreGraphics/CoreGraphics.h>
 #import <ImageIO/ImageIO.h>
 
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -115,6 +116,8 @@ static double rt_now(void) {
 @end
 
 static RTViewController *g_controller = nil;
+
+static UINavigationController *rt_active_navigation_controller(void);
 
 /// A MIDP screen replaces the canvas with buttons of its own, so the pad is
 /// retired while a panel is up instead of peeking out around it.
@@ -596,6 +599,46 @@ static double g_slot_started[JVM_BRIDGE_MAX_SLOTS];
     return index;
 }
 
+// Logical height for a "Khớp màn hình" game: the canvas keeps its own aspect
+// ratio, so the height that fills it follows from the width and the area the
+// canvas gets. Called before the game is pushed, so the container may not be
+// laid out yet; then the same metrics viewDidLoad constrains are worked out
+// from the window.
+- (int)fitScreenHeightForWidth:(int)width
+                   fullKeyboard:(BOOL)fullKeyboard
+                       keyCodes:(NSArray<NSNumber *> *)keyCodes {
+    CGFloat containerW = 0;
+    CGFloat containerH = 0;
+    BOOL showBar = self.sessions.count > 0 || self.showsBackButton;
+    CGFloat topBarH = showBar ? 44.0 : 0.0;
+    CGFloat keypadH = [RTKeypadView preferredHeightForFullKeyboard:fullKeyboard keyCodes:keyCodes];
+    if (self.isViewLoaded && self.view.window) {
+        // Size the pad and bar for the session about to start, then let the
+        // constraints solve so the canvas bounds are real.
+        self.keypad.fullKeyboard = fullKeyboard;
+        self.keypad.keyCodes = keyCodes;
+        self.keypadHeight.constant = keypadH;
+        self.topBarHeight.constant = topBarH;
+        [self.view layoutIfNeeded];
+        CGSize canvas = self.canvasContainer.bounds.size;
+        if (canvas.width > 1 && canvas.height > 1) {
+            containerW = canvas.width;
+            containerH = canvas.height;
+        }
+    }
+    if (containerW <= 0 || containerH <= 0) {
+        UIWindow *window = self.viewIfLoaded.window ?: rt_active_navigation_controller().view.window;
+        if (!window) return 320;
+        CGSize win = window.bounds.size;
+        UIEdgeInsets insets = window.safeAreaInsets;
+        containerW = win.width - insets.left - insets.right - 24.0;
+        containerH = win.height - insets.top - insets.bottom - topBarH - 12.0 - keypadH;
+    }
+    if (containerW <= 0 || containerH <= 0) return 320;
+    int height = (int) lround((double) width * (double) containerH / (double) containerW);
+    return MAX(height, 160);
+}
+
 - (int)addGame:(NSString *)jarPath width:(int)width height:(int)height
            fps:(int)fpsLimit title:(NSString *)title
   fullKeyboard:(BOOL)fullKeyboard turbo:(BOOL)turbo
@@ -616,8 +659,17 @@ static double g_slot_started[JVM_BRIDGE_MAX_SLOTS];
     session.slot = slot;
     session.jarPath = jarPath;
     session.title = title.length ? title : jarPath.lastPathComponent;
-    session.width = width > 0 ? width : g_width;
-    session.height = height > 0 ? height : g_height;
+    int resolvedWidth = width > 0 ? width : g_width;
+    int resolvedHeight = height > 0 ? height : g_height;
+    // The fit sentinel is negative, so the "unset" fallbacks above never see it.
+    if (height == RT_RESOLUTION_FIT_HEIGHT) {
+        resolvedWidth = width > 0 ? width : 240;
+        resolvedHeight = [self fitScreenHeightForWidth:resolvedWidth
+                                          fullKeyboard:fullKeyboard
+                                              keyCodes:keyCodes];
+    }
+    session.width = resolvedWidth;
+    session.height = resolvedHeight;
     session.fpsLimit = fpsLimit;
     session.fullKeyboard = fullKeyboard;
     session.turbo = turbo;

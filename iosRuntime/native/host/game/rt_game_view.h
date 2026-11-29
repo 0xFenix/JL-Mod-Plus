@@ -21,4 +21,7 @@
 @property(nonatomic) BOOL turboEnabled;
 /// Height the current layout needs; the controller sizes its container to it.
 @property(nonatomic, readonly) CGFloat preferredHeight;
+/// Same height for a layout that has no pad yet, e.g. a game about to launch.
++ (CGFloat)preferredHeightForFullKeyboard:(BOOL)fullKeyboard
+                                 keyCodes:(NSArray<NSNumber *> *)keyCodes;
 @end

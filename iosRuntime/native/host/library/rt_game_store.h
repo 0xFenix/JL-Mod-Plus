@@ -18,6 +18,10 @@ typedef struct {
 extern const RTResolution RT_RESOLUTIONS[];
 extern const int RT_RESOLUTION_COUNT;
 
+/// Sentinel height for "Khớp màn hình": the config width is the logical width
+/// and the height is derived from the canvas area when the game launches.
+#define RT_RESOLUTION_FIT_HEIGHT (-1)
+
 @interface RTGameEntry : NSObject
 @property(nonatomic, copy) NSString *path;
 @property(nonatomic, copy) NSString *file;

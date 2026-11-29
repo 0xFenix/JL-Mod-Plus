@@ -741,6 +741,25 @@
         if (checked) [action setValue:@YES forKey:@"checked"];
         [sheet addAction:action];
     }
+    // "Khớp màn hình": the game picks its own height from the canvas area, so
+    // only the logical width is fixed here.
+    for (NSNumber *fitWidth in @[@240, @360]) {
+        NSString *label = [NSString stringWithFormat:@"Khớp màn hình (%dw)", fitWidth.intValue];
+        BOOL checked = [config[@"h"] intValue] == RT_RESOLUTION_FIT_HEIGHT &&
+                       [config[@"w"] intValue] == fitWidth.intValue;
+        UIAlertAction *action = [UIAlertAction actionWithTitle:label
+                                                         style:UIAlertActionStyleDefault
+                                                       handler:^(UIAlertAction *action) {
+                                                           [self setConfig:file
+                                                                         w:fitWidth.intValue
+                                                                         h:RT_RESOLUTION_FIT_HEIGHT
+                                                                       fps:[config[@"fps"] intValue]
+                                                                        kb:[config[@"kb"] intValue]
+                                                                     turbo:[config[@"turbo"] intValue]];
+                                                       }];
+        if (checked) [action setValue:@YES forKey:@"checked"];
+        [sheet addAction:action];
+    }
     for (NSNumber *fps in @[@0, @30, @60]) {
         NSString *label = fps.intValue == 0 ? @"FPS: không giới hạn"
                                             : [NSString stringWithFormat:@"FPS: %@", fps];
@@ -791,10 +810,15 @@
 
 - (void)setConfig:(NSString *)file w:(int)width h:(int)height fps:(int)fps
                kb:(int)kb turbo:(int)turbo {
-    rt_store_game_config(file, @{@"w": @(width), @"h": @(height), @"fps": @(fps),
-                                 @"kb": @(kb), @"turbo": @(turbo),
-                                 @"keys": rt_game_config(file)[@"keys"] ?: @"",
-                                 });
+    // Keep the fields this sheet does not edit (keys, slots) intact.
+    NSMutableDictionary *config = [rt_game_config(file) mutableCopy];
+    config[@"w"] = @(width);
+    config[@"h"] = @(height);
+    config[@"fps"] = @(fps);
+    config[@"kb"] = @(kb);
+    config[@"turbo"] = @(turbo);
+    config[@"keys"] = config[@"keys"] ?: @"";
+    rt_store_game_config(file, config);
     [self reloadGames];
 }
 
